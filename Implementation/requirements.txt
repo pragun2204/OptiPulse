@@ -1,0 +1,30 @@
+--extra-index-url https://download.pytorch.org/whl/cu121
+
+# Phase 1: Video Ingestion & Tracking
+opencv-python==5.0.0.93
+mediapipe==0.10.14
+numpy==2.2.6
+
+# Phase 2: Signal Processing
+scipy==1.15.2
+
+# Phase 3: Deep Learning Architecture (CUDA 12.1 Wheels)
+torch==2.4.0+cu121
+torchvision==0.19.0+cu121
+torchaudio==2.4.0+cu121
+
+# Phase 4: Backend Microservice
+fastapi==0.115.0
+uvicorn[standard]==0.31.0
+celery==5.4.0
+redis==5.0.8
+
+# Phase 5: Frontend Dashboard
+streamlit==1.38.0
+
+# Protocol Buffers (Pinned to satisfy both MediaPipe & Streamlit)
+protobuf>=5.26.1
+
+# Documentation & PDF Utilities
+weasyprint==62.3
+reportlab==4.2.2
