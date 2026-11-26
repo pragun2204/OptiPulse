@@ -1,0 +1,140 @@
+{
+  "version": 1744108200000,
+  "vitals": {
+    "heartRate": 82,
+    "respirationRate": 16,
+    "spo2": 98,
+    "bloodPressure": {
+      "systolic": 120,
+      "diastolic": 80
+    },
+    "stressLevel": "Low",
+    "stressPercentage": 22,
+    "bodyTemperature": 36.6,
+    "sleepQuality": "Good 85%",
+    "timestamp": "2025-04-08T10:30:00.000Z"
+  },
+  "profile": {
+    "fullName": "John Doe",
+    "email": "john.doe@example.com",
+    "age": 28,
+    "gender": "Male",
+    "height": "175 cm",
+    "weight": "70 kg",
+    "activityLevel": "Moderate",
+    "medicalConditions": "None",
+    "avatarUrl": "/assets/profile_user.png"
+  },
+  "settings": {
+    "heartRateMonitoring": true,
+    "respirationRateMonitoring": true,
+    "spo2Monitoring": true,
+    "stressLevelMonitoring": false,
+    "realTimeAlerts": false
+  },
+  "appointments": [
+    {
+      "id": "apt-1",
+      "doctorName": "Dr. Fatima Syed",
+      "specialty": "Orthopedic",
+      "date": "2 April 2025",
+      "avatarUrl": "/assets/doc1.png"
+    },
+    {
+      "id": "apt-2",
+      "doctorName": "Dr. Kristy John",
+      "specialty": "Gynecologist",
+      "date": "5 April 2025",
+      "avatarUrl": "/assets/doc2.png"
+    },
+    {
+      "id": "apt-3",
+      "doctorName": "Dr. Reza Khan",
+      "specialty": "Psychology",
+      "date": "12 May 2025",
+      "avatarUrl": "/assets/doc3.png"
+    }
+  ],
+  "history": [
+    {
+      "id": "rec-1",
+      "date": "10 September 2025",
+      "time": "10:39 PM",
+      "heartRate": 84,
+      "respirationRate": 15,
+      "spo2": 98,
+      "status": "Normal",
+      "durationSeconds": 180
+    },
+    {
+      "id": "rec-2",
+      "date": "10 September 2025",
+      "time": "10:32 AM",
+      "heartRate": 84,
+      "respirationRate": 15,
+      "spo2": 98,
+      "status": "Normal",
+      "durationSeconds": 150
+    },
+    {
+      "id": "rec-3",
+      "date": "10 September 2025",
+      "time": "11:32 AM",
+      "heartRate": 84,
+      "respirationRate": 15,
+      "spo2": 98,
+      "status": "Normal",
+      "durationSeconds": 210
+    },
+    {
+      "id": "rec-4",
+      "date": "10 September 2025",
+      "time": "11:32 AM",
+      "heartRate": 84,
+      "respirationRate": 15,
+      "spo2": 98,
+      "status": "Normal",
+      "durationSeconds": 180
+    },
+    {
+      "id": "rec-5",
+      "date": "8 April 2025",
+      "time": "10:30 AM",
+      "heartRate": 82,
+      "respirationRate": 16,
+      "spo2": 98,
+      "status": "Normal",
+      "durationSeconds": 240
+    },
+    {
+      "id": "rec-6",
+      "date": "7 April 2025",
+      "time": "10:30 AM",
+      "heartRate": 90,
+      "respirationRate": 17,
+      "spo2": 95,
+      "status": "Elevated",
+      "durationSeconds": 180
+    },
+    {
+      "id": "rec-7",
+      "date": "6 April 2025",
+      "time": "09:30 AM",
+      "heartRate": 90,
+      "respirationRate": 14,
+      "spo2": 95,
+      "status": "Normal",
+      "durationSeconds": 180
+    },
+    {
+      "id": "rec-8",
+      "date": "6 April 2025",
+      "time": "09:30 AM",
+      "heartRate": 72,
+      "respirationRate": 14,
+      "spo2": 97,
+      "status": "Normal",
+      "durationSeconds": 180
+    }
+  ]
+}
