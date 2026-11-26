@@ -1,6 +1,7 @@
 # Python virtual environments
 Implementation/OptiPulse/
-OptiPulse/
+/OptiPulse/
+Implementation/implementation/Optipulse/
 venv/
 .venv/
 env/
@@ -8,6 +9,9 @@ env/
 ENV/
 env.bak/
 venv.bak/
+
+# Ensure Android Java source is not ignored
+!Implementation/implementation/frontend/android/app/src/main/java/**
 
 # Python cache & build artifacts
 __pycache__/
