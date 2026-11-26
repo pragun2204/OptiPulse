@@ -1,7 +1,9 @@
-
 import React, { useState, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { Navbar } from './components/common/Navbar';
-import { HomePage } from './pages/HomePage';
+import { MobileBottomNav } from './components/common/MobileBottomNav';
+import { discoverApiBaseUrl, initPlatformServices } from './services/platform';
 import { DashboardPage } from './pages/DashboardPage';
 import { LiveMonitorPage } from './pages/LiveMonitorPage';
 import { StatisticsPage } from './pages/StatisticsPage';
@@ -11,6 +13,7 @@ import { HowItWorksPage } from './pages/HowItWorksPage';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AuthPage } from './pages/AuthPage';
+import { AssistantPage } from './pages/AssistantPage';
 
 import {
   NavTab,
@@ -31,7 +34,7 @@ import {
 } from './services/api';
 
 export const App: React.FC = () => {
-  const [currentTab, setCurrentTab] = useState<NavTab>('home');
+  const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
   const [vitals, setVitals] = useState<VitalMeasurement>(INITIAL_VITALS);
   const [appointments, setAppointments] = useState<DoctorAppointment[]>(INITIAL_APPOINTMENTS);
   const [history, setHistory] = useState<HistoryRecord[]>(INITIAL_HISTORY);
@@ -39,17 +42,44 @@ export const App: React.FC = () => {
   const [settings, setSettings] = useState<MonitoringSettings>(INITIAL_SETTINGS);
   const [authDestination, setAuthDestination] = useState<NavTab>('dashboard');
 
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    CapacitorUpdater.notifyAppReady().catch((error: unknown) => {
+      console.error('Failed to confirm the app is ready for OTA updates:', error);
+    });
+  }, []);
+
+  useEffect(() => {
+    initPlatformServices(() => {
+      if (currentTab !== 'dashboard') {
+        setCurrentTab('dashboard');
+        return true;
+      }
+      return false;
+    });
+  }, [currentTab]);
+
   const isPortalMode = [
     'dashboard',
     'live-monitor',
     'statistics',
     'history',
     'settings',
-    'profile'
+    'profile',
+    'assistant',
+    'monitoring-preferences'
   ].includes(currentTab);
 
+  // Initial load
   useEffect(() => {
     const loadData = async () => {
+      try {
+        await discoverApiBaseUrl();
+      } catch (error) {
+        console.warn('Backend discovery failed; continuing with local app data:', error);
+      }
+
       try {
         const [v, a, h, p, s] = await Promise.all([
           healthApi.getVitals(),
@@ -70,12 +100,25 @@ export const App: React.FC = () => {
     loadData();
   }, []);
 
+  // Automatic Real-Time Server Sync (Any server modifications reflect immediately)
+  useEffect(() => {
+    const unsubscribe = healthApi.subscribeServerSync((serverData) => {
+      if (serverData.vitals) setVitals(serverData.vitals);
+      if (serverData.appointments) setAppointments(serverData.appointments);
+      if (serverData.history) setHistory(serverData.history);
+      if (serverData.profile) setProfile(serverData.profile);
+      if (serverData.settings) setSettings(serverData.settings);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
   const refreshHistory = async () => {
     const updated = await healthApi.getHistory();
     setHistory(updated);
   };
 
-  const handleHomeNavigation = (tab: NavTab) => {
+  const handlePublicNavigation = (tab: NavTab) => {
     const publicTabs: NavTab[] = [
       'how-it-works',
       'features',
@@ -93,7 +136,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] flex flex-col font-sans selection:bg-[#007AFF]/15">
+    <div className="app-shell bg-[#F5F7FA] flex flex-col font-sans selection:bg-[#007AFF]/15">
       <Navbar
         currentTab={currentTab}
         onSelectTab={setCurrentTab}
@@ -103,15 +146,13 @@ export const App: React.FC = () => {
         }}
         portalMode={isPortalMode}
         onTogglePortalMode={() =>
-          setCurrentTab(isPortalMode ? 'home' : 'dashboard')
+          setCurrentTab('dashboard')
         }
       />
 
-      <main className="flex-1 w-full pb-16">
-        {currentTab === 'home' && (
-          <HomePage onNavigate={handleHomeNavigation} />
-        )}
-
+      <main className={`flex-1 w-full pb-[calc(5.75rem+var(--sab))] md:pb-16 ${
+        isPortalMode ? 'pt-[var(--sat)] md:pt-0' : ''
+      }`}>
         {currentTab === 'auth' && (
           <AuthPage
             onNavigate={setCurrentTab}
@@ -123,6 +164,13 @@ export const App: React.FC = () => {
           <DashboardPage
             vitals={vitals}
             appointments={appointments}
+            onNavigate={setCurrentTab}
+          />
+        )}
+
+        {currentTab === 'assistant' && (
+          <AssistantPage
+            vitals={vitals}
             onNavigate={setCurrentTab}
           />
         )}
@@ -142,7 +190,7 @@ export const App: React.FC = () => {
           <HistoryPage history={history} />
         )}
 
-        {currentTab === 'settings' && (
+        {(currentTab === 'settings' || currentTab === 'monitoring-preferences') && (
           <SettingsPage
             settings={settings}
             onUpdateSettings={setSettings}
@@ -154,7 +202,6 @@ export const App: React.FC = () => {
           <HowItWorksPage
             onNavigate={(tab) => {
               const publicTabs: NavTab[] = [
-                'home',
                 'how-it-works',
                 'features',
                 'about',
@@ -172,7 +219,7 @@ export const App: React.FC = () => {
         )}
 
         {currentTab === 'features' && (
-          <FeaturesPage onNavigate={handleHomeNavigation} />
+          <FeaturesPage onNavigate={handlePublicNavigation} />
         )}
 
         {currentTab === 'profile' && (
@@ -195,16 +242,24 @@ export const App: React.FC = () => {
             </p>
 
             <button
-              onClick={() => setCurrentTab('home')}
+              onClick={() => setCurrentTab('dashboard')}
               className="btn-pill-dark px-6 py-2.5 text-xs font-semibold mt-4"
             >
-              Back to Home
+              Back to Dashboard
             </button>
           </div>
         )}
       </main>
 
-      <footer className="border-t border-slate-200/60 py-6 px-4 text-center text-xs text-slate-400">
+      {/* Mobile Bottom Navigation Bar matching reference collage */}
+      {isPortalMode && (
+        <MobileBottomNav
+          currentTab={currentTab}
+          onSelectTab={setCurrentTab}
+        />
+      )}
+
+      <footer className="hidden md:block border-t border-slate-200/60 py-6 px-4 text-center text-xs text-slate-400">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <p>
             © 2025 Healthtech Inc. All rights reserved.
@@ -224,4 +279,3 @@ export const App: React.FC = () => {
 };
 
 export default App;
-

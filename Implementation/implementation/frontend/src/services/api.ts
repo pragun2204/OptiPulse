@@ -1,8 +1,17 @@
-import { VitalMeasurement, DoctorAppointment, HistoryRecord, UserProfile, MonitoringSettings } from '../types/health';
+import { 
+  VitalMeasurement, 
+  DoctorAppointment, 
+  HistoryRecord, 
+  UserProfile, 
+  MonitoringSettings,
+  ServerSyncPayload 
+} from '../types/health';
 
-const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8000';
+import { getApiBaseUrl } from './platform';
 
-// Default initial state directly from the reference collage
+const apiBaseUrl = () => getApiBaseUrl();
+
+// Default initial state directly matching reference collage
 export const INITIAL_VITALS: VitalMeasurement = {
   heartRate: 82,
   respirationRate: 16,
@@ -45,56 +54,76 @@ export const INITIAL_APPOINTMENTS: DoctorAppointment[] = [
 export const INITIAL_HISTORY: HistoryRecord[] = [
   {
     id: 'rec-1',
-    date: '8 April 2025',
-    time: '10:30 AM',
-    heartRate: 82,
-    respirationRate: 16,
+    date: '10 September 2025',
+    time: '10:39 PM',
+    heartRate: 84,
+    respirationRate: 15,
     spo2: 98,
     status: 'Normal',
     durationSeconds: 180
   },
   {
     id: 'rec-2',
-    date: '8 April 2025',
-    time: '09:30 AM',
-    heartRate: 78,
+    date: '10 September 2025',
+    time: '10:32 AM',
+    heartRate: 84,
     respirationRate: 15,
-    spo2: 97,
+    spo2: 98,
     status: 'Normal',
     durationSeconds: 150
   },
   {
     id: 'rec-3',
-    date: '7 April 2025',
-    time: '10:30 AM',
-    heartRate: 88,
-    respirationRate: 18,
-    spo2: 96,
+    date: '10 September 2025',
+    time: '11:32 AM',
+    heartRate: 84,
+    respirationRate: 15,
+    spo2: 98,
     status: 'Normal',
     durationSeconds: 210
   },
   {
     id: 'rec-4',
-    date: '7 April 2025',
-    time: '09:30 AM',
-    heartRate: 75,
-    respirationRate: 14,
+    date: '10 September 2025',
+    time: '11:32 AM',
+    heartRate: 84,
+    respirationRate: 15,
     spo2: 98,
     status: 'Normal',
     durationSeconds: 180
   },
   {
     id: 'rec-5',
-    date: '6 April 2025',
+    date: '8 April 2025',
+    time: '10:30 AM',
+    heartRate: 82,
+    respirationRate: 16,
+    spo2: 98,
+    status: 'Normal',
+    durationSeconds: 240
+  },
+  {
+    id: 'rec-6',
+    date: '7 April 2025',
     time: '10:30 AM',
     heartRate: 90,
     respirationRate: 17,
     spo2: 95,
     status: 'Elevated',
-    durationSeconds: 240
+    durationSeconds: 180
   },
   {
-    id: 'rec-6',
+    id: 'rec-7',
+    date: '6 April 2025',
+    time: '09:30 AM',
+    heartRate: 90,
+    respirationRate: 14,
+    spo2: 95,
+    status: 'Normal',
+    durationSeconds: 180
+  },
+  {
+    id: 'rec-8',
     date: '6 April 2025',
     time: '09:30 AM',
     heartRate: 72,
@@ -121,15 +150,15 @@ export const INITIAL_SETTINGS: MonitoringSettings = {
   heartRateMonitoring: true,
   respirationRateMonitoring: true,
   spo2Monitoring: true,
-  stressLevelMonitoring: true,
-  realTimeAlerts: true
+  stressLevelMonitoring: false,
+  realTimeAlerts: false
 };
 
 export const INITIAL_TRENDS = [
   { date: 'Apr 2', hr: 72, rr: 15, spo2: 98 },
   { date: 'Apr 3', hr: 76, rr: 16, spo2: 97 },
-  { date: 'Apr 4', hr: 70, rr: 14, spo2: 99 },
-  { date: 'Apr 5', hr: 74, rr: 15, spo2: 98 },
+  { date: 'Apr 4', hr: 68, rr: 14, spo2: 99 },
+  { date: 'Apr 5', hr: 82, rr: 16, spo2: 98 },
   { date: 'Apr 6', hr: 90, rr: 17, spo2: 95 },
   { date: 'Apr 7', hr: 75, rr: 14, spo2: 98 },
   { date: 'Apr 8', hr: 82, rr: 16, spo2: 98 }
@@ -159,8 +188,19 @@ class LocalHealthStore {
     return this.vitals;
   }
 
+  setVitals(v: VitalMeasurement) {
+    this.vitals = v;
+  }
+
   getHistory(): HistoryRecord[] {
     return this.history;
+  }
+
+  setHistory(h: HistoryRecord[]) {
+    this.history = h;
+    try {
+      localStorage.setItem('optipulse_history', JSON.stringify(this.history));
+    } catch (e) {}
   }
 
   addHistoryRecord(record: Omit<HistoryRecord, 'id'>): HistoryRecord {
@@ -202,19 +242,68 @@ class LocalHealthStore {
 
 export const localStore = new LocalHealthStore();
 
-// API Client Layer - attempts FastAPI first, seamlessly falls back to localStore
+// ============================================================================
+// API CLIENT LAYER WITH INSTANTANEOUS SERVER CHANGE SYNCHRONIZATION
+// ============================================================================
+
 export const healthApi = {
+  /**
+   * Subscribes to live server changes.
+   * If any changes are made on the server (vitals, history, profile, settings),
+   * this immediately updates the client application!
+   */
+  subscribeServerSync(onSync: (data: ServerSyncPayload) => void): () => void {
+    let lastVersion = 0;
+    let isActive = true;
+
+    const poll = async () => {
+      if (!isActive) return;
+      try {
+        const res = await fetch(`${apiBaseUrl()}/api/server-sync`, { cache: 'no-store' });
+        if (res.ok) {
+          const payload: ServerSyncPayload = await res.json();
+          if (payload.version && payload.version !== lastVersion) {
+            lastVersion = payload.version;
+            // Update local memory store
+            if (payload.vitals) localStore.setVitals(payload.vitals);
+            if (payload.profile) localStore.updateProfile(payload.profile);
+            if (payload.settings) localStore.updateSettings(payload.settings);
+            if (payload.history) localStore.setHistory(payload.history);
+            // Notify UI
+            onSync(payload);
+          }
+        }
+      } catch (e) {
+        // Silent backoff
+      }
+    };
+
+    // Initial check
+    poll();
+    // Poll every 2.5 seconds for instant reflection of server modifications
+    const timer = setInterval(poll, 2500);
+
+    return () => {
+      isActive = false;
+      clearInterval(timer);
+    };
+  },
+
   async getVitals(): Promise<VitalMeasurement> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/vitals/current`, { method: 'GET' });
-      if (res.ok) return await res.json();
+      const res = await fetch(`${apiBaseUrl()}/api/vitals/current`, { method: 'GET' });
+      if (res.ok) {
+        const data = await res.json();
+        localStore.setVitals(data);
+        return data;
+      }
     } catch (e) {}
     return localStore.getVitals();
   },
 
   async getAppointments(): Promise<DoctorAppointment[]> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/appointments`, { method: 'GET' });
+      const res = await fetch(`${apiBaseUrl()}/api/appointments`, { method: 'GET' });
       if (res.ok) return await res.json();
     } catch (e) {}
     return INITIAL_APPOINTMENTS;
@@ -222,15 +311,19 @@ export const healthApi = {
 
   async getHistory(): Promise<HistoryRecord[]> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/history`, { method: 'GET' });
-      if (res.ok) return await res.json();
+      const res = await fetch(`${apiBaseUrl()}/api/history`, { method: 'GET' });
+      if (res.ok) {
+        const data = await res.json();
+        localStore.setHistory(data);
+        return data;
+      }
     } catch (e) {}
     return localStore.getHistory();
   },
 
   async saveSession(record: Omit<HistoryRecord, 'id'>): Promise<HistoryRecord> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/sessions/save`, {
+      const res = await fetch(`${apiBaseUrl()}/api/sessions/save`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(record)
@@ -242,41 +335,72 @@ export const healthApi = {
 
   async getProfile(): Promise<UserProfile> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/profile`, { method: 'GET' });
-      if (res.ok) return await res.json();
+      const res = await fetch(`${apiBaseUrl()}/api/profile`, { method: 'GET' });
+      if (res.ok) {
+        const data = await res.json();
+        localStore.updateProfile(data);
+        return data;
+      }
     } catch (e) {}
     return localStore.getProfile();
   },
 
   async updateProfile(profile: Partial<UserProfile>): Promise<UserProfile> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/profile`, {
-        method: 'PUT',
+      const res = await fetch(`${apiBaseUrl()}/api/profile`, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(profile)
       });
-      if (res.ok) return await res.json();
+      if (res.ok) {
+        const data = await res.json();
+        return data.profile || localStore.updateProfile(profile);
+      }
     } catch (e) {}
     return localStore.updateProfile(profile);
   },
 
   async getSettings(): Promise<MonitoringSettings> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/settings`, { method: 'GET' });
-      if (res.ok) return await res.json();
+      const res = await fetch(`${apiBaseUrl()}/api/settings`, { method: 'GET' });
+      if (res.ok) {
+        const data = await res.json();
+        localStore.updateSettings(data);
+        return data;
+      }
     } catch (e) {}
     return localStore.getSettings();
   },
 
   async updateSettings(settings: Partial<MonitoringSettings>): Promise<MonitoringSettings> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/settings`, {
-        method: 'PUT',
+      const res = await fetch(`${apiBaseUrl()}/api/settings`, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(settings)
       });
-      if (res.ok) return await res.json();
+      if (res.ok) {
+        const data = await res.json();
+        return data.settings || localStore.updateSettings(settings);
+      }
     } catch (e) {}
     return localStore.updateSettings(settings);
+  },
+
+  async askAssistant(message: string): Promise<{ reply: string; action: string }> {
+    try {
+      const res = await fetch(`${apiBaseUrl()}/api/assistant/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message })
+      });
+      if (res.ok) return await res.json();
+    } catch (e) {}
+
+    // Fallback response
+    return {
+      reply: "Your physiological signals show normal hemodynamic stability. Be sure to stay hydrated and take deep, calming breaths.",
+      action: "start_exercise"
+    };
   }
 };

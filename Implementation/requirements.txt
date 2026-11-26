@@ -22,8 +22,8 @@ redis==5.0.8
 # Phase 5: Frontend Dashboard
 streamlit==1.38.0
 
-# Protocol Buffers (Pinned to satisfy both MediaPipe & Streamlit)
-protobuf>=5.26.1
+# MediaPipe 0.10.x requires Protocol Buffers 4.x; Streamlit supports this range.
+protobuf>=4.25.3,<5
 
 # Documentation & PDF Utilities
 weasyprint==62.3

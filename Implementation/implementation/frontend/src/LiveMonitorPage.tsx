@@ -10,6 +10,7 @@ import {
   Legend,
 } from "chart.js";
 import { Line } from "react-chartjs-2";
+import { getWsBaseUrl } from "./services/platform";
 
 ChartJS.register(
   CategoryScale,
@@ -46,7 +47,8 @@ export const LiveMonitorPage: React.FC = () => {
   const ws = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    ws.current = new WebSocket("ws://localhost:8000/ws/stream");
+    const wsUrl = `${getWsBaseUrl()}/ws/stream`;
+    ws.current = new WebSocket(wsUrl);
 
     ws.current.onmessage = (event) => {
       const data = JSON.parse(event.data);

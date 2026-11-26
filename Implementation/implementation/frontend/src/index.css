@@ -10,8 +10,44 @@
     margin: 0;
     padding: 0;
     overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
   }
+}
 
+/* Safe-area aliases for Android, iOS, and browser fallbacks.
+   Capacitor injects --safe-area-inset-* on native pages. */
+:root {
+  --sat: env(safe-area-inset-top, var(--safe-area-inset-top, 0px));
+  --sab: env(safe-area-inset-bottom, var(--safe-area-inset-bottom, 0px));
+  --sal: env(safe-area-inset-left, var(--safe-area-inset-left, 0px));
+  --sar: env(safe-area-inset-right, var(--safe-area-inset-right, 0px));
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+@media (max-width: 640px) {
+  html {
+    font-size: clamp(16px, 4vw, 17px);
+  }
+}
+
+.app-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-left: var(--sal);
+  padding-right: var(--sar);
+}
+
+.mobile-safe-top {
+  padding-top: max(0.75rem, var(--sat));
+}
+
+.mobile-safe-bottom {
+  padding-bottom: max(1rem, var(--sab));
 }
 
 /* Custom smooth scrollbar */

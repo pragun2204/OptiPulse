@@ -53,8 +53,11 @@ export interface MonitoringSettings {
 }
 
 export interface CameraDevice {
-  id: number;
+  id: number | string;
   name: string;
+  deviceId?: string;
+  facingMode?: 'user' | 'environment';
+  isClientCamera?: boolean;
 }
 
 export interface LiveTelemetry {
@@ -72,6 +75,24 @@ export interface LiveTelemetry {
   fps: number;
 }
 
+export interface ChatMessage {
+  id: string;
+  sender: 'ai' | 'user';
+  text: string;
+  timestamp: string;
+  action?: 'start_exercise' | 'view_stats' | 'none';
+  vitalsContext?: Partial<VitalMeasurement>;
+}
+
+export interface ServerSyncPayload {
+  version: number;
+  vitals: VitalMeasurement;
+  profile: UserProfile;
+  settings: MonitoringSettings;
+  history: HistoryRecord[];
+  appointments: DoctorAppointment[];
+}
+
 export type NavTab = 
   | 'home'
   | 'auth'
@@ -84,4 +105,6 @@ export type NavTab =
   | 'statistics' 
   | 'history' 
   | 'settings' 
+  | 'monitoring-preferences'
+  | 'assistant'
   | 'profile';

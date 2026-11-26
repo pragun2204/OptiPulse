@@ -1,9 +1,14 @@
-from signal_processing import SignalBuffer
+try:
+    from .signal_processing import SignalBuffer
+    from .mediapipe_tracker import FaceTracker
+except ImportError:  # pragma: no cover - fallback for direct script execution
+    from signal_processing import SignalBuffer
+    from mediapipe_tracker import FaceTracker
+
 import cv2
 import os
 import time
 import numpy as np
-from mediapipe_tracker import FaceTracker
 
 def main():
     print("Starting Video Ingestion. Press 'q' to exit, 's' to save a 10s window.")

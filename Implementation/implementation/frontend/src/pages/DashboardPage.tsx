@@ -3,7 +3,8 @@ import { VitalCard } from '../components/dashboard/VitalCard';
 import { NearbyDoctors } from '../components/dashboard/NearbyDoctors';
 import { MiniCalendar } from '../components/dashboard/MiniCalendar';
 import { VitalMeasurement, DoctorAppointment, NavTab } from '../types/health';
-import { SlidersHorizontal, Mic, Video, Sparkles } from 'lucide-react';
+import { SlidersHorizontal, Mic, Video, Sparkles, Bell } from 'lucide-react';
+import { BlueHeartLogo } from '../components/common/Icons3D';
 
 interface DashboardPageProps {
   vitals: VitalMeasurement;
@@ -23,9 +24,51 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     vitals.stressLevel === 'High';
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-8">
-      {/* Header section with Title, Subtitle, and Quick Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-4 sm:py-8 space-y-6 sm:space-y-8">
+      {/* Mobile Top App Bar matching Screen 3 */}
+      <div className="mobile-safe-top flex md:hidden items-center justify-between pb-2">
+        <div className="flex items-center gap-2.5">
+          <BlueHeartLogo size="sm" onClick={() => onNavigate('dashboard')} />
+          <h1 className="text-xl font-extrabold text-[#111827] tracking-tight">
+            Overview
+          </h1>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => onNavigate('assistant')}
+            className="w-8 h-8 rounded-full bg-[#111827] text-white flex items-center justify-center shadow-xs"
+            title="AI Health Assistant"
+          >
+            <Mic className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => onNavigate('settings')}
+            className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-600 shadow-xs relative"
+            title="Notifications"
+          >
+            <Bell className="w-3.5 h-3.5" />
+            <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-rose-500" />
+          </button>
+          <button
+            onClick={() => onNavigate('profile')}
+            className="w-8 h-8 rounded-full overflow-hidden border border-slate-200"
+            title="Profile"
+          >
+            <img
+              src="/assets/profile_user.png"
+              alt="Profile"
+              className="w-full h-full object-cover"
+              onError={(e) => {
+                (e.target as HTMLElement).style.display = 'none';
+              }}
+            />
+          </button>
+        </div>
+      </div>
+
+      {/* Desktop / Tablet Header section */}
+      <div className="hidden md:flex flex-row items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#111827] tracking-tight">
             General Overview Of Your Health
@@ -40,7 +83,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </p>
         </div>
 
-        {/* Action buttons matching the screenshot: Filter and Mic */}
+        {/* Action buttons matching screenshot */}
         <div className="flex items-center gap-2.5">
           <button 
             className="w-10 h-10 rounded-full bg-white border border-slate-200/80 flex items-center justify-center text-slate-600 hover:text-[#111827] hover:bg-slate-50 transition-colors shadow-xs"
@@ -48,12 +91,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           >
             <SlidersHorizontal className="w-4 h-4" />
           </button>
+          
+          {/* Mic Button: Clicking leads to the Assistant */}
           <button 
+            onClick={() => onNavigate('assistant')}
             className="w-10 h-10 rounded-full bg-[#111827] text-white flex items-center justify-center hover:bg-slate-800 transition-colors shadow-xs"
-            title="Voice health assistant"
+            title="AI Health Assistant"
           >
             <Mic className="w-4 h-4" />
           </button>
+
           <button
             onClick={() => onNavigate('live-monitor')}
             className="btn-pill-dark px-4 py-2 text-xs flex items-center gap-1.5 shadow-sm"
@@ -64,10 +111,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       </div>
 
-      {/* Main Grid: Left 6 Vitals Cards, Right Sidebar (Appointments & Calendar) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left Column: 6 Vitals Cards (2 columns x 3 rows) */}
-        <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
+      {/* Prominent "+ Start new rPPG scan" pill button matching Screen 3 */}
+      <div className="flex md:hidden items-center justify-start">
+        <button
+          onClick={() => onNavigate('live-monitor')}
+          className="btn-pill-dark px-5 py-2 text-xs font-bold flex items-center gap-2 shadow-md shadow-black/10"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span>Start new rPPG scan</span>
+        </button>
+      </div>
+
+      {/* Main Grid: Left 6 Vitals Cards, Right Sidebar */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8">
+        {/* 6 Vitals Cards (2 columns on mobile/tablet matching Screen 3, 3 columns on desktop) */}
+        <div className="lg:col-span-8 grid grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-5">
           {/* Card 1: Heart Rate */}
           <VitalCard
             title="Heart Rate"

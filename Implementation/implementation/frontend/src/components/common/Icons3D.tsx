@@ -17,15 +17,89 @@ interface Icon3DProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
+// ==========================================
+// BLUE HEART APPLICATION LOGO & ICON
+// ==========================================
+
+export const BlueHeartIcon: React.FC<{ className?: string; size?: number }> = ({ className = '', size = 22 }) => (
+  <div className={`relative inline-flex items-center justify-center ${className}`}>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="filter drop-shadow-[0_2px_8px_rgba(0,122,255,0.45)]"
+    >
+      <defs>
+        <linearGradient id="blueHeartGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#00D4FF" />
+          <stop offset="50%" stopColor="#007AFF" />
+          <stop offset="100%" stopColor="#0052CC" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+        fill="url(#blueHeartGradient)"
+      />
+      <path
+        d="M6.5 10.5h2.2l1.3-3.2 2 6.5 1.7-4.3 1.2 1h2.6"
+        stroke="#FFFFFF"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="opacity-95"
+      />
+    </svg>
+  </div>
+);
+
+export const BlueHeartLogo: React.FC<{ className?: string; size?: 'sm' | 'md' | 'lg'; onClick?: () => void }> = ({
+  className = '',
+  size = 'md',
+  onClick
+}) => {
+  const boxSizes = {
+    sm: 'w-7 h-7 rounded-lg',
+    md: 'w-8 h-8 rounded-xl',
+    lg: 'w-10 h-10 rounded-2xl'
+  };
+  const iconSizes = { sm: 16, md: 20, lg: 26 };
+
+  return (
+    <div
+      onClick={onClick}
+      className={`relative ${boxSizes[size]} bg-gradient-to-tr from-[#0052CC] via-[#007AFF] to-[#00D4FF] flex items-center justify-center shadow-md shadow-[#007AFF]/30 transition-all duration-300 group-hover:scale-105 ${className}`}
+    >
+      <BlueHeartIcon size={iconSizes[size]} />
+    </div>
+  );
+};
+
 export const BrandLogo: React.FC<{ className?: string; onClick?: () => void }> = ({ className = '', onClick }) => {
   return (
     <div 
       onClick={onClick}
       className={`flex items-center gap-2.5 cursor-pointer select-none group ${className}`}
     >
-      <div className="w-8 h-8 rounded-md bg-gradient-to-tr from-[#007AFF] to-[#00D4FF] flex items-center justify-center shadow-md shadow-[#007AFF]/25 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
-        <svg className="w-5 h-5 text-white animate-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+      <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#0052CC] via-[#007AFF] to-[#00D4FF] flex items-center justify-center shadow-md shadow-[#007AFF]/30 transition-all duration-300 group-hover:scale-105 group-hover:rotate-2">
+        <svg
+          className="w-5 h-5 filter drop-shadow-[0_1px_3px_rgba(0,0,0,0.15)]"
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+            fill="#FFFFFF"
+          />
+          <path
+            d="M6.5 10.5h2.2l1.3-3.2 2 6.5 1.7-4.3 1.2 1h2.6"
+            stroke="#007AFF"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       </div>
       <span className="font-bold text-xl tracking-tight text-[#111827]">
@@ -118,12 +192,10 @@ const VectorBrain3D: React.FC = () => (
       <ellipse cx="50" cy="90" rx="26" ry="5" fill="#000000" opacity="0.2" filter="blur(3px)" />
 
       {/* 3D Brain Hemispheres */}
-      {/* Left hemisphere lobes */}
       <path
         d="M47,20 C36,20 20,28 20,44 C20,56 26,62 30,66 C32,74 40,80 47,80 Z"
         fill="url(#brainSphereGrad)"
       />
-      {/* Right hemisphere lobes */}
       <path
         d="M53,20 C64,20 80,28 80,44 C80,56 74,62 70,66 C68,74 60,80 53,80 Z"
         fill="url(#brainSphereGrad)"
@@ -565,7 +637,7 @@ export const Icon3D: React.FC<Icon3DProps> = ({ name, className = '', size = 'md
 
   return (
     <div className={`relative flex items-center justify-center select-none ${sizeClasses[size]} ${className} group`}>
-      {/* 3D Elevated Base Platform with Reduced Border Radius & Rich Depth */}
+      {/* 3D Elevated Base Platform */}
       <div className="absolute inset-0 bg-gradient-to-b from-white via-slate-50 to-slate-100/90 rounded-lg shadow-[0_8px_20px_-4px_rgba(0,0,0,0.08),0_3px_8px_rgba(0,0,0,0.04)] border border-white/90 backdrop-blur-md transform transition-all duration-300 group-hover:scale-110 group-hover:-translate-y-1 group-hover:shadow-[0_16px_28px_-6px_rgba(0,122,255,0.2)]" />
       
       {/* 3D Vector Component with Living Motion */}

@@ -1,7 +1,13 @@
 import numpy as np
 from scipy.signal import detrend
 from collections import deque
-from implementation.core.filters import apply_bandpass_filter
+
+try:
+    from .filters import apply_bandpass_filter
+except ImportError:  # pragma: no cover - support direct script execution
+    from filters import apply_bandpass_filter
+
+
 class SignalBuffer:
     def __init__(self, window_size=300, fps=30.0):
         self.window_size = window_size
@@ -11,7 +17,7 @@ class SignalBuffer:
 
     def add_data(self, rgb_values):
         """Appends a new [R, G, B] frame reading to the rolling buffer."""
-        self.buffer.append(rgb_values)
+        self.buffer.append(np.asarray(rgb_values, dtype=float))
 
     def is_ready(self):
         """Returns True only when the buffer has exactly 300 frames."""
@@ -23,7 +29,7 @@ class SignalBuffer:
             return None
 
         # Shape becomes (300, 3) -> 300 frames, 3 color channels
-        raw_signal = np.array(self.buffer)
+        raw_signal = np.array(self.buffer, dtype=float)
 
         # 1. Detrend: Flatten baseline drift caused by lighting/movement
         detrended = detrend(raw_signal, axis=0)

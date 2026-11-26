@@ -2,9 +2,13 @@ import cv2
 import base64
 import json
 import asyncio
+import os
+import time
 import numpy as np
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Query
+from typing import Optional, List, Dict, Any
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Query, Body, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 # Import core modules without modifying core/
 from core.mediapipe_tracker import FaceTracker
@@ -21,12 +25,304 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ============================================================================
+# PERSISTENT SERVER STATE (Changes made here immediately reflect in client app)
+# ============================================================================
+STATE_FILE = os.path.join(os.path.dirname(__file__), "server_state.json")
+
+DEFAULT_SERVER_STATE: Dict[str, Any] = {
+    "version": int(time.time() * 1000),
+    "vitals": {
+        "heartRate": 82,
+        "respirationRate": 16,
+        "spo2": 98,
+        "bloodPressure": {
+            "systolic": 120,
+            "diastolic": 80
+        },
+        "stressLevel": "Low",
+        "stressPercentage": 22,
+        "bodyTemperature": 36.6,
+        "sleepQuality": "Good 85%",
+        "timestamp": "2025-04-08T10:30:00.000Z"
+    },
+    "profile": {
+        "fullName": "John Doe",
+        "email": "john.doe@example.com",
+        "age": 28,
+        "gender": "Male",
+        "height": "175 cm",
+        "weight": "70 kg",
+        "activityLevel": "Moderate",
+        "medicalConditions": "None",
+        "avatarUrl": "/assets/profile_user.png"
+    },
+    "settings": {
+        "heartRateMonitoring": True,
+        "respirationRateMonitoring": True,
+        "spo2Monitoring": True,
+        "stressLevelMonitoring": False,
+        "realTimeAlerts": False
+    },
+    "appointments": [
+        {
+            "id": "apt-1",
+            "doctorName": "Dr. Fatima Syed",
+            "specialty": "Orthopedic",
+            "date": "2 April 2025",
+            "avatarUrl": "/assets/doc1.png"
+        },
+        {
+            "id": "apt-2",
+            "doctorName": "Dr. Kristy John",
+            "specialty": "Gynecologist",
+            "date": "5 April 2025",
+            "avatarUrl": "/assets/doc2.png"
+        },
+        {
+            "id": "apt-3",
+            "doctorName": "Dr. Reza Khan",
+            "specialty": "Psychology",
+            "date": "12 May 2025",
+            "avatarUrl": "/assets/doc3.png"
+        }
+    ],
+    "history": [
+        {
+            "id": "rec-1",
+            "date": "10 September 2025",
+            "time": "10:39 PM",
+            "heartRate": 84,
+            "respirationRate": 15,
+            "spo2": 98,
+            "status": "Normal",
+            "durationSeconds": 180
+        },
+        {
+            "id": "rec-2",
+            "date": "10 September 2025",
+            "time": "10:32 AM",
+            "heartRate": 84,
+            "respirationRate": 15,
+            "spo2": 98,
+            "status": "Normal",
+            "durationSeconds": 150
+        },
+        {
+            "id": "rec-3",
+            "date": "10 September 2025",
+            "time": "11:32 AM",
+            "heartRate": 84,
+            "respirationRate": 15,
+            "spo2": 98,
+            "status": "Normal",
+            "durationSeconds": 210
+        },
+        {
+            "id": "rec-4",
+            "date": "10 September 2025",
+            "time": "11:32 AM",
+            "heartRate": 84,
+            "respirationRate": 15,
+            "spo2": 98,
+            "status": "Normal",
+            "durationSeconds": 180
+        },
+        {
+            "id": "rec-5",
+            "date": "8 April 2025",
+            "time": "10:30 AM",
+            "heartRate": 82,
+            "respirationRate": 16,
+            "spo2": 98,
+            "status": "Normal",
+            "durationSeconds": 240
+        },
+        {
+            "id": "rec-6",
+            "date": "7 April 2025",
+            "time": "10:30 AM",
+            "heartRate": 90,
+            "respirationRate": 17,
+            "spo2": 95,
+            "status": "Elevated",
+            "durationSeconds": 180
+        },
+        {
+            "id": "rec-7",
+            "date": "6 April 2025",
+            "time": "09:30 AM",
+            "heartRate": 90,
+            "respirationRate": 14,
+            "spo2": 95,
+            "status": "Normal",
+            "durationSeconds": 180
+        },
+        {
+            "id": "rec-8",
+            "date": "6 April 2025",
+            "time": "09:30 AM",
+            "heartRate": 72,
+            "respirationRate": 14,
+            "spo2": 97,
+            "status": "Normal",
+            "durationSeconds": 180
+        }
+    ]
+}
+
+def load_server_state() -> Dict[str, Any]:
+    """Load server state from JSON file or initialize with defaults."""
+    if os.path.exists(STATE_FILE):
+        try:
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as e:
+            print(f"Warning reading {STATE_FILE}: {e}")
+    # Initialize file if missing
+    save_server_state(DEFAULT_SERVER_STATE)
+    return DEFAULT_SERVER_STATE.copy()
+
+def save_server_state(state: Dict[str, Any]) -> None:
+    """Save server state to JSON file with updated version timestamp."""
+    try:
+        state["version"] = int(time.time() * 1000)
+        with open(STATE_FILE, "w", encoding="utf-8") as f:
+            json.dump(state, f, indent=2)
+    except Exception as e:
+        print(f"Error saving server state: {e}")
+
+# In-memory cached state
+server_state = load_server_state()
+
+# ============================================================================
+# REST API ENDPOINTS
+# ============================================================================
+
 @app.get("/health")
 def health_check():
     return {
         "status": "healthy",
         "phase": 2,
-        "engine": "rPPG POS + Butterworth Zero-Phase Filter"
+        "engine": "rPPG POS + Butterworth Zero-Phase Filter",
+        "server_version": server_state.get("version")
+    }
+
+@app.get("/api/server-sync")
+def get_server_sync():
+    """Returns the full server state with version for instantaneous app synchronization."""
+    global server_state
+    # Check if disk file was modified directly
+    if os.path.exists(STATE_FILE):
+        try:
+            mtime = os.path.getmtime(STATE_FILE)
+            if not hasattr(get_server_sync, "last_mtime") or mtime > get_server_sync.last_mtime:
+                get_server_sync.last_mtime = mtime
+                server_state = load_server_state()
+        except Exception:
+            pass
+    return server_state
+
+@app.get("/api/vitals/current")
+def get_current_vitals():
+    return server_state.get("vitals", DEFAULT_SERVER_STATE["vitals"])
+
+@app.post("/api/vitals/current")
+def update_current_vitals(data: Dict[str, Any] = Body(...)):
+    """Update current vitals from the server and notify connected apps."""
+    current = server_state.setdefault("vitals", {})
+    current.update(data)
+    save_server_state(server_state)
+    return {"status": "success", "vitals": current, "version": server_state["version"]}
+
+@app.get("/api/profile")
+def get_profile():
+    return server_state.get("profile", DEFAULT_SERVER_STATE["profile"])
+
+@app.post("/api/profile")
+def update_profile(data: Dict[str, Any] = Body(...)):
+    current = server_state.setdefault("profile", {})
+    current.update(data)
+    save_server_state(server_state)
+    return {"status": "success", "profile": current, "version": server_state["version"]}
+
+@app.get("/api/settings")
+def get_settings():
+    return server_state.get("settings", DEFAULT_SERVER_STATE["settings"])
+
+@app.post("/api/settings")
+def update_settings(data: Dict[str, Any] = Body(...)):
+    current = server_state.setdefault("settings", {})
+    current.update(data)
+    save_server_state(server_state)
+    return {"status": "success", "settings": current, "version": server_state["version"]}
+
+@app.get("/api/history")
+def get_history():
+    return server_state.get("history", DEFAULT_SERVER_STATE["history"])
+
+@app.post("/api/sessions/save")
+def save_session(record: Dict[str, Any] = Body(...)):
+    if "id" not in record:
+        record["id"] = f"rec-{int(time.time() * 1000)}"
+    history = server_state.setdefault("history", [])
+    history.insert(0, record)
+    save_server_state(server_state)
+    return record
+
+@app.get("/api/appointments")
+def get_appointments():
+    return server_state.get("appointments", DEFAULT_SERVER_STATE["appointments"])
+
+@app.post("/api/assistant/chat")
+def assistant_chat(payload: Dict[str, Any] = Body(...)):
+    """AI Health Assistant responding with live vitals context and guidance."""
+    msg = payload.get("message", "").strip().lower()
+    vitals = server_state.get("vitals", {})
+    hr = vitals.get("heartRate", 82)
+    resp = vitals.get("respirationRate", 16)
+    spo2 = vitals.get("spo2", 98)
+    stress = vitals.get("stressLevel", "Low")
+    
+    if "exercise" in msg or "breath" in msg:
+        reply = (
+            "Starting 4-7-8 calming breathing exercise: Inhale gently through your nose for 4 seconds, "
+            "hold your breath for 7 seconds, then exhale smoothly through your mouth for 8 seconds. "
+            "This stimulates the vagus nerve and helps restore healthy parasympathetic balance."
+        )
+        action = "start_exercise"
+    elif "heart" in msg or "bpm" in msg or "rate" in msg:
+        status_note = "within the ideal resting range (60-100 BPM)." if 60 <= hr <= 100 else "outside typical resting baseline."
+        reply = f"Your latest rPPG scan indicates a heart rate of {hr} BPM, which is {status_note} Hemodynamic flow looks stable."
+        action = "view_stats"
+    elif "spo2" in msg or "oxygen" in msg:
+        reply = f"Your blood oxygen level is estimated at {spo2}%. Arterial oxygen saturation above 95% indicates normal respiratory oxygenation."
+        action = "none"
+    elif "stress" in msg:
+        reply = f"Your current estimated stress index is {stress} (22%). Heart rate variability suggests calm autonomic tone. Keep taking deep breaths!"
+        action = "start_exercise"
+    elif "scan" in msg or "vital" in msg or not msg:
+        reply = (
+            f"I've analyzed your rPPG scan. Heart rate is normal at {hr} BPM, SpO2 is {spo2}%, "
+            f"and Respiration is {resp} br/min. Would you like a breathing exercise?"
+        )
+        action = "start_exercise"
+    else:
+        reply = (
+            f"I am your OptiPulse AI Assistant. Your current biometric reading is HR: {hr} BPM, SpO2: {spo2}%, "
+            f"Respiration: {resp} br/min. Ask me anything about your vitals, or say 'start exercise' for guided breathing."
+        )
+        action = "none"
+        
+    return {
+        "reply": reply,
+        "action": action,
+        "vitals_context": {
+            "heartRate": hr,
+            "respirationRate": resp,
+            "spo2": spo2,
+            "stressLevel": stress
+        }
     }
 
 @app.get("/api/cameras")
@@ -48,37 +344,50 @@ def get_cameras():
         
     return {"cameras": detected}
 
-async def handle_stream(websocket: WebSocket, initial_camera_id: int = 0):
+async def handle_stream(
+    websocket: WebSocket,
+    initial_camera_id: int = 0,
+    use_client_camera: bool = False,
+):
     await websocket.accept()
     
     current_cam_id = [initial_camera_id]
     cam_switched = [False]
 
-    # Non-blocking listener for camera switch commands from the client
-    async def command_listener():
-        try:
-            while True:
-                msg = await websocket.receive_text()
-                data = json.loads(msg)
-                if data.get("action") == "switch_camera":
-                    new_id = int(data.get("camera_id", 0))
-                    if new_id != current_cam_id[0]:
-                        current_cam_id[0] = new_id
-                        cam_switched[0] = True
-        except (WebSocketDisconnect, asyncio.CancelledError):
-            pass
-        except Exception:
-            pass
+    cmd_task = None
+    cap = None
+    if not use_client_camera:
+        async def command_listener():
+            try:
+                while True:
+                    msg = await websocket.receive_text()
+                    data = json.loads(msg)
+                    if data.get("action") == "switch_camera":
+                        new_id = int(data.get("camera_id", 0))
+                        if new_id != current_cam_id[0]:
+                            current_cam_id[0] = new_id
+                            cam_switched[0] = True
+            except (WebSocketDisconnect, asyncio.CancelledError):
+                pass
+            except Exception as error:
+                print(f"Camera command listener error: {error}")
 
-    cmd_task = asyncio.create_task(command_listener())
+        cmd_task = asyncio.create_task(command_listener())
+        cap = cv2.VideoCapture(current_cam_id[0])
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        cap.set(cv2.CAP_PROP_FPS, 30.0)
 
-    # Open local webcam stream
-    cap = cv2.VideoCapture(current_cam_id[0])
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-    cap.set(cv2.CAP_PROP_FPS, 30.0)
-
-    tracker = FaceTracker()
+    try:
+        tracker = FaceTracker()
+    except Exception as error:
+        print(f"Face tracker initialization failed: {error}")
+        await websocket.close(code=1011, reason="Face tracker initialization failed")
+        if cmd_task:
+            cmd_task.cancel()
+        if cap:
+            cap.release()
+        return
 
     # Rolling buffer for rPPG analysis (approx 5 seconds at 30 fps = 150 frames)
     rgb_buffer = []
@@ -87,28 +396,40 @@ async def handle_stream(websocket: WebSocket, initial_camera_id: int = 0):
 
     try:
         while True:
-            # Handle dynamic camera switch
-            if cam_switched[0]:
-                cam_switched[0] = False
-                cap.release()
-                await asyncio.sleep(0.1)
-                cap = cv2.VideoCapture(current_cam_id[0])
-                cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-                cap.set(cv2.CAP_PROP_FPS, 30.0)
-                rgb_buffer.clear()
-                lost_face_count = 0
-
-            if not cap.isOpened():
-                cap.open(current_cam_id[0])
-                if not cap.isOpened():
-                    await asyncio.sleep(0.5)
+            if use_client_camera:
+                message = await websocket.receive()
+                if message.get("type") == "websocket.disconnect":
+                    break
+                if message.get("text") is not None:
                     continue
+                frame_bytes = message.get("bytes")
+                if not frame_bytes:
+                    continue
+                frame = cv2.imdecode(np.frombuffer(frame_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+                if frame is None:
+                    continue
+            else:
+                if cam_switched[0]:
+                    cam_switched[0] = False
+                    cap.release()
+                    await asyncio.sleep(0.1)
+                    cap = cv2.VideoCapture(current_cam_id[0])
+                    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+                    cap.set(cv2.CAP_PROP_FPS, 30.0)
+                    rgb_buffer.clear()
+                    lost_face_count = 0
 
-            ret, frame = cap.read()
-            if not ret or frame is None:
-                await asyncio.sleep(0.03)
-                continue
+                if not cap.isOpened():
+                    cap.open(current_cam_id[0])
+                    if not cap.isOpened():
+                        await asyncio.sleep(0.5)
+                        continue
+
+                ret, frame = cap.read()
+                if not ret or frame is None:
+                    await asyncio.sleep(0.03)
+                    continue
 
             # 1. Convert BGR to RGB for MediaPipe FaceTracker
             rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -185,6 +506,20 @@ async def handle_stream(websocket: WebSocket, initial_camera_id: int = 0):
 
                     # SpO2 estimation when signal is stable
                     current_spo2 = 98 if current_bpm > 0 else 0
+
+                    # Sync live vitals to server_state
+                    if current_bpm > 0:
+                        server_state["vitals"]["heartRate"] = current_bpm
+                        server_state["vitals"]["respirationRate"] = current_resp
+                        server_state["vitals"]["spo2"] = current_spo2
+                        server_state["vitals"]["timestamp"] = time.strftime(
+                            "%Y-%m-%dT%H:%M:%SZ",
+                            time.gmtime(),
+                        )
+                        server_state["version"] = max(
+                            int(time.time() * 1000),
+                            int(server_state.get("version", 0)) + 1,
+                        )
             else:
                 lost_face_count += 1
                 # If face is missing for over 1.5 seconds, drain buffer to avoid stale artifacts
@@ -207,28 +542,43 @@ async def handle_stream(websocket: WebSocket, initial_camera_id: int = 0):
                 "signal_point": current_signal_val,
                 "bvpSignal": current_signal_val,
                 "waveform": recent_waveform,
-                "camera_id": current_cam_id[0],
                 "buffer_len": len(rgb_buffer),
                 "fps": 30
             }
+            if not use_client_camera:
+                payload["camera_id"] = current_cam_id[0]
 
             await websocket.send_json(payload)
 
-            # Cap frame streaming at ~30 FPS
-            await asyncio.sleep(0.033)
+            if not use_client_camera:
+                await asyncio.sleep(0.033)
 
     except WebSocketDisconnect:
         pass
     except Exception as e:
         print(f"WebSocket error: {e}")
     finally:
-        cmd_task.cancel()
-        cap.release()
+        if cmd_task:
+            cmd_task.cancel()
+        if cap:
+            cap.release()
 
 @app.websocket("/ws/stream")
-async def websocket_stream_endpoint(websocket: WebSocket, camera_id: int = Query(0)):
-    await handle_stream(websocket, camera_id)
+async def websocket_stream_endpoint(
+    websocket: WebSocket,
+    camera_id: int = Query(0),
+    source: str = Query("server"),
+):
+    await handle_stream(websocket, camera_id, source == "client")
 
 @app.websocket("/ws/live-monitor")
-async def websocket_live_monitor_endpoint(websocket: WebSocket, camera_id: int = Query(0)):
-    await handle_stream(websocket, camera_id)
+async def websocket_live_monitor_endpoint(
+    websocket: WebSocket,
+    camera_id: int = Query(0),
+    source: str = Query("server"),
+):
+    await handle_stream(websocket, camera_id, source == "client")
+
+@app.websocket("/ws/mobile-live-monitor")
+async def websocket_mobile_live_monitor_endpoint(websocket: WebSocket):
+    await handle_stream(websocket, use_client_camera=True)

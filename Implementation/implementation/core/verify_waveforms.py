@@ -1,9 +1,16 @@
-import numpy as np
-import matplotlib.pyplot as plt
 import glob
 import os
-from filters import apply_bandpass_filter
-from algorithms import pos_algorithm, chrom_algorithm
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+try:
+    from .algorithms import chrom_algorithm, pos_algorithm
+    from .filters import apply_bandpass_filter
+except ImportError:  # pragma: no cover - direct script execution fallback
+    from algorithms import chrom_algorithm, pos_algorithm
+    from filters import apply_bandpass_filter
+
 
 def main():
     # Find the most recently saved 10-second window in the dataset folder
@@ -14,7 +21,7 @@ def main():
 
     latest_file = max(list_of_files, key=os.path.getctime)
     raw_rgb = np.load(latest_file)
-    
+
     print(f"Loaded {latest_file} with shape {raw_rgb.shape}")
 
     # 1. Apply classical rPPG math directly to the raw RGB traces
@@ -26,7 +33,7 @@ def main():
     chrom_filtered = apply_bandpass_filter(chrom_signal, fs=30.0)
 
     # 3. Create a 10-second time axis (300 frames / 30 FPS)
-    time_axis = np.linspace(0, 10, len(raw_rgb)) 
+    time_axis = np.linspace(0, 10, len(raw_rgb))
 
     # 4. Plot the results
     fig, axs = plt.subplots(3, 1, figsize=(10, 8), sharex=True)
@@ -56,6 +63,7 @@ def main():
 
     plt.tight_layout()
     plt.show()
+
 
 if __name__ == "__main__":
     main()
